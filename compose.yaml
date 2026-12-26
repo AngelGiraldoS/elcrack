@@ -1,0 +1,83 @@
+name: elcrack
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password, db_app_password]
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./infra/postgres/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop_owner -d shop -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    <<: *hardening
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/shop
+      DB_USER: shop_app
+      DB_OWNER: shop_owner
+      FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/demo
+      # El catálogo de demostración es V1000: sin esto, Flyway rechaza las migraciones posteriores (V2, V3...).
+      SPRING_FLYWAY_OUT_OF_ORDER: "true"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@elcrack.test}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    # El nombre de cada archivo es la propiedad de Spring que recibe su contenido.
+    secrets:
+      - { source: db_app_password, target: spring.datasource.password }
+      - { source: db_owner_password, target: spring.flyway.password }
+      - { source: data_encryption_key, target: app.keys.encryption }
+      - { source: blind_index_key, target: app.keys.blind-index }
+      - { source: jwt_private_key, target: app.keys.jwt-private }
+      - { source: jwt_public_key, target: app.keys.jwt-public }
+      - { source: admin_password, target: app.bootstrap.admin-password }
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    networks: [data, edge]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *hardening
+    build: ./frontend
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    networks: [edge]
+    # Solo accesible desde esta máquina. En producción va detrás de un terminador TLS.
+    ports: ["127.0.0.1:${WEB_PORT:-8088}:8080"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+networks:
+  data: { internal: true }
+  edge: {}
+
+volumes:
+  db-data: {}
+
+secrets:
+  db_owner_password: { file: ./secrets/db_owner_password }
+  db_app_password: { file: ./secrets/db_app_password }
+  data_encryption_key: { file: ./secrets/data_encryption_key }
+  blind_index_key: { file: ./secrets/blind_index_key }
+  jwt_private_key: { file: ./secrets/jwt_private.pem }
+  jwt_public_key: { file: ./secrets/jwt_public.pem }
+  admin_password: { file: ./secrets/admin_password }

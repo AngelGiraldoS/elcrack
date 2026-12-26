@@ -1,0 +1,5 @@
+# Solo para desarrollo: publica PostgreSQL en esta máquina. La usa scripts/dev-backend.sh.
+services:
+  db:
+    networks: [data, edge]
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
