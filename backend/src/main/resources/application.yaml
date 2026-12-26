@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: elcrack-shop
+  config:
+    # En contenedores cada secreto es un archivo cuyo nombre es la propiedad.
+    import: "optional:configtree:/run/secrets/"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/shop}
+    username: ${DB_USER:shop_app}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+        jdbc.time_zone: UTC
+  flyway:
+    user: ${DB_OWNER:}
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
+  jackson:
+    deserialization:
+      # Rechaza campos extra: corta la asignación masiva (p. ej. "role": "ADMIN").
+      fail-on-unknown-properties: true
+
+server:
+  port: 8080
+  forward-headers-strategy: native
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  tomcat:
+    max-http-form-post-size: 64KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+app:
+  security:
+    issuer: ${JWT_ISSUER:https://elcrack.test}
+    audience: elcrack-web
+    access-token-ttl: 10m
+    refresh-token-ttl: 7d
+    cookie-secure: ${COOKIE_SECURE:true}
+    breached-password-check: ${BREACHED_PASSWORD_CHECK:false}
+    auth-requests-per-minute: 20
+    api-requests-per-minute: 300
+  # app.keys.* no tiene valores por defecto a propósito: sin claves, la aplicación no arranca.
+  bootstrap:
+    admin-email: ${ADMIN_EMAIL:}
