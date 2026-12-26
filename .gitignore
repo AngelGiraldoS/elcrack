@@ -1,0 +1,39 @@
+# --- Secretos y credenciales ---
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+*.pfx
+
+# --- Agentes de IA: estado local que puede contener comandos con secretos ---
+.claude/settings.local.json
+.claude/*.local.*
+.claude/worktrees/
+CLAUDE.local.md
+.cursor/
+.aider*
+.codex/
+.gemini/
+.vscode/settings.json
+**/transcripts/
+*.jsonl
+
+# --- Build ---
+target/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+__pycache__/
+
+# --- IDE / SO ---
+.idea/
+*.iml
+.vscode/*
+.DS_Store

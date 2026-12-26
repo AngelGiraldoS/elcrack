@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Última barrera local antes de que algo entre al historial.
+set -euo pipefail
+
+forbidden=$(git diff --cached --name-only --diff-filter=ACMR |
+  grep -E '(^|/)\.env($|\.)|(^|/)secrets/|\.(pem|key|p12|jks|pfx)$|settings\.local\.json$|CLAUDE\.local\.md$|\.jsonl$' |
+  grep -vE '(^|/)\.env\.example$' || true)
+if [ -n "$forbidden" ]; then
+  echo "Commit bloqueado: estos archivos no deben versionarse:" >&2
+  echo "$forbidden" >&2
+  exit 1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --redact --no-banner --config .gitleaks.toml .
+elif docker info >/dev/null 2>&1; then
+  docker run --rm --network none -v "$(git rev-parse --show-toplevel):/repo:ro" -w /repo \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+    ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --staged --redact --no-banner --config .gitleaks.toml .
+else
+  echo "Commit bloqueado: instala gitleaks (brew install gitleaks) o inicia Docker." >&2
+  exit 1
+fi

@@ -1,0 +1,9 @@
+title = "elcrack"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "agent-local-state"
+description = "Estado local de agentes de IA: guarda comandos completos, con posibles secretos"
+path = '''(^|/)(\.claude/.*\.local\.(json|md)|CLAUDE\.local\.md)$'''
