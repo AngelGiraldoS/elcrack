@@ -9,7 +9,7 @@ COPY src src
 RUN --mount=type=cache,target=/root/.m2 mvn -q -B package -DskipTests -Dcyclonedx.skip=true \
     && java -Djarmode=tools -jar target/shop-1.0.0.jar extract --layers --launcher --destination /layers
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN apk upgrade --no-cache && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 WORKDIR /app
 COPY --from=build /layers/dependencies/ ./
