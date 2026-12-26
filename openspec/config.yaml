@@ -1,0 +1,10 @@
+schema: spec-driven
+context: |
+  Los artefactos se escriben en español; SHALL/MUST se conservan en inglés.
+  Cada requisito de seguridad debe tener un escenario negativo verificable por un test.
+  Ningún artefacto contiene credenciales, tokens ni datos personales reales.
+rules:
+  proposal:
+    - Indicar siempre qué queda fuera de alcance
+  tasks:
+    - Toda tarea funcional incluye su prueba automatizada
