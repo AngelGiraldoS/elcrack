@@ -12,7 +12,7 @@ Esto permite probar los casos de uso con dobles, sin base de datos, y cambiar la
 
 El costo es escribir la traducción entre modelos. En un CRUD sin reglas no lo haría: usaría Spring Data directamente.
 
-Los refresh tokens muestran la ventaja: su adaptador usa SQL directo en vez de JPA, porque consumir un token es un `UPDATE` condicional, y el caso de uso no se entera.
+Los tokens de sesión, los enlaces de recuperación y el segundo factor muestran la ventaja: sus adaptadores usan SQL directo en vez de JPA, porque gastar un token o un código es una sola instrucción condicional, y los casos de uso no se enteran.
 
 ## 2. Diferencias entre JPA y Hibernate, y cuándo usar cada uno
 
@@ -25,7 +25,7 @@ JPA (Jakarta Persistence) es una especificación: define anotaciones, `EntityMan
 | Portabilidad | Entre proveedores | Ata el código a Hibernate |
 | Ejemplos | `@Entity`, `@ManyToOne`, `@Convert` | `@JdbcTypeCode`, `@BatchSize`, `@SQLRestriction` |
 
-En la práctica no se elige uno u otro: se programa contra JPA y Hibernate lo ejecuta. Uso la API de JPA por defecto y recurro a Hibernate cuando resuelve algo que el estándar no cubre. Aquí ocurre dos veces: `default_batch_fetch_size`, para evitar consultas N+1 en el historial, y `@JdbcTypeCode`, para las columnas `char(64)`.
+En la práctica no se elige uno u otro: se programa contra JPA y Hibernate lo ejecuta. Uso la API de JPA por defecto y recurro a Hibernate cuando resuelve algo que el estándar no cubre. Aquí ocurre dos veces: `default_batch_fetch_size`, para evitar consultas N+1 en el historial, y `@JdbcTypeCode`, para la columna `char(64)` del índice del correo.
 
 Para reportes, cargas masivas o SQL muy específico no usaría ninguno de los dos, sino `JdbcClient` o jOOQ.
 
@@ -65,4 +65,4 @@ Primero un flujo completo y simple; después profundidad. Así, en cualquier mom
 | 1,5 | README, teoría, capturas y video |
 | 1 | Margen, y ensayo desde un clon limpio |
 
-Las pruebas se escriben junto a cada función, no al final. Si el tiempo no alcanza, recorto en este orden: administración web, análisis en CI y pruebas de frontend. No recorto seguridad básica, cobertura del backend ni instrucciones de ejecución.
+Las pruebas se escriben junto a cada función, no al final. Si el tiempo no alcanza, recorto primero lo que el caso no pide: segundo factor, recuperación de contraseña, administración web y análisis en CI. Después, las pruebas de frontend, que son opcionales. No recorto seguridad básica, cobertura del backend ni instrucciones de ejecución.
