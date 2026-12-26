@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-pitch-950: #07251d;
+  --color-pitch-900: #0c3b2e;
+  --color-pitch-700: #14614a;
+  --color-pitch-600: #1a7a5c;
+  --color-lime-kick: #c8f169;
+  --color-mist: #f3f6f3;
+  --color-line: #d9e0db;
+  --color-ink: #13211c;
+  --color-soft: #54655d;
+}
+
+@layer base {
+  body {
+    @apply bg-mist text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-pitch-600);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
