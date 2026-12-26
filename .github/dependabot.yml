@@ -1,6 +1,21 @@
 version: 2
 updates:
   - { package-ecosystem: maven, directory: /backend, schedule: { interval: weekly }, cooldown: { default-days: 5 } }
-  - { package-ecosystem: npm, directory: /frontend, schedule: { interval: weekly }, cooldown: { default-days: 5 } }
-  - { package-ecosystem: docker, directories: [/backend, /frontend], schedule: { interval: weekly } }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    ignore:
+      # typescript-eslint aún no admite TypeScript 7; los tipos de Node siguen a la versión que se usa (24).
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule: { interval: weekly }
+    ignore:
+      # Java 21 y Node 24 son LTS elegidas a propósito: cambiar de versión mayor es una decisión, no una actualización.
+      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+      # La etiqueta de esta imagen combina Maven y Java; Dependabot propone saltar a Java 27.
+      - { dependency-name: maven }
   - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }

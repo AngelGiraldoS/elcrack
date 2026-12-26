@@ -111,7 +111,9 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      actions: read # CodeQL lo necesita en repositorios privados
     strategy:
+      fail-fast: false
       matrix:
         language: [java-kotlin, javascript-typescript]
     steps:
@@ -120,3 +122,11 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-extended }
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          output: codeql-results
+          # GitHub solo publica estos resultados gratis en repositorios públicos; en privado los revisa el paso siguiente.
+          upload: ${{ github.event.repository.private && 'never' || 'always' }}
+      - name: Falla si hay hallazgos
+        run: |
+          jq -r '.runs[].results[] | "\(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)") \(.message.text)"' codeql-results/*.sarif | tee hallazgos.txt
+          test ! -s hallazgos.txt
