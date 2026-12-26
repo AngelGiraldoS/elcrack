@@ -4,9 +4,11 @@ import com.elcrack.shop.identity.adapter.out.security.SecurityProperties;
 import com.elcrack.shop.identity.application.port.in.GetProfileUseCase;
 import com.elcrack.shop.identity.application.port.in.RegisterUserUseCase;
 import com.elcrack.shop.identity.application.port.in.SessionUseCase;
+import com.elcrack.shop.identity.application.port.in.SessionUseCase.Login;
 import com.elcrack.shop.identity.application.port.in.SessionUseCase.Session;
 import com.elcrack.shop.identity.domain.User;
 import com.elcrack.shop.shared.domain.DomainException;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -53,6 +55,18 @@ class AuthController {
     }
 
     record SessionResponse(String accessToken, long expiresInSeconds, UserResponse user) {
+        static SessionResponse from(Session session) {
+            return new SessionResponse(session.accessToken(), session.accessTokenTtl().toSeconds(),
+                    UserResponse.from(session.user()));
+        }
+    }
+
+    record MfaLoginRequest(@NotBlank @Size(max = 100) String mfaToken, @NotBlank @Size(max = 40) String code) {
+    }
+
+    /** Lleva la sesión o, si falta el segundo factor, solo {@code mfaToken}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record LoginResponse(String accessToken, Long expiresInSeconds, UserResponse user, String mfaToken) {
     }
 
     private final RegisterUserUseCase registration;
@@ -78,8 +92,20 @@ class AuthController {
 
     @Operation(summary = "Inicia sesión; el refresh token viaja en una cookie HttpOnly")
     @PostMapping("/login")
-    ResponseEntity<SessionResponse> login(@Valid @RequestBody LoginRequest request) {
-        return withCookie(sessions.login(request.email(), request.password()));
+    ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        Login login = sessions.login(request.email(), request.password());
+        if (login.session() == null) {
+            return ResponseEntity.ok(new LoginResponse(null, null, null, login.mfaToken()));
+        }
+        SessionResponse session = SessionResponse.from(login.session());
+        return withCookie(login.session(),
+                new LoginResponse(session.accessToken(), session.expiresInSeconds(), session.user(), null));
+    }
+
+    @Operation(summary = "Completa el ingreso con un código de la aplicación o uno de respaldo")
+    @PostMapping("/login/mfa")
+    ResponseEntity<SessionResponse> completeLogin(@Valid @RequestBody MfaLoginRequest request) {
+        return withCookie(sessions.completeLogin(request.mfaToken(), request.code()));
     }
 
     @Operation(summary = "Entrega la cookie CSRF que exigen refresh y logout")
@@ -116,10 +142,12 @@ class AuthController {
     }
 
     private ResponseEntity<SessionResponse> withCookie(Session session) {
+        return withCookie(session, SessionResponse.from(session));
+    }
+
+    private <T> ResponseEntity<T> withCookie(Session session, T body) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), session.refreshTokenTtl()))
-                .body(new SessionResponse(session.accessToken(), session.accessTokenTtl().toSeconds(),
-                        UserResponse.from(session.user())));
+                .header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), session.refreshTokenTtl())).body(body);
     }
 
     private String cookie(String value, Duration maxAge) {

@@ -35,6 +35,11 @@ class UserPersistenceAdapter implements UserRepository {
     }
 
     @Override
+    public Optional<User> findByIdForUpdate(UUID id) {
+        return jpa.findWithLockById(id).map(UserPersistenceAdapter::toDomain);
+    }
+
+    @Override
     public void create(User user) {
         UserJpaEntity entity = new UserJpaEntity(user.id());
         entity.email = user.email().value();
@@ -46,8 +51,9 @@ class UserPersistenceAdapter implements UserRepository {
     }
 
     @Override
-    public void updateLoginState(User user) {
+    public void update(User user) {
         UserJpaEntity entity = jpa.findById(user.id()).orElseThrow();
+        entity.passwordHash = user.passwordHash();
         entity.failedAttempts = user.failedAttempts();
         entity.lockedUntil = user.lockedUntil();
     }

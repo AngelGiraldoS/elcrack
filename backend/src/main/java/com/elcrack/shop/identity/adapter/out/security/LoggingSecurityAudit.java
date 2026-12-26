@@ -14,7 +14,7 @@ class LoggingSecurityAudit implements SecurityAudit {
     @Override
     public void record(Event event, UUID userId) {
         boolean suspicious = event == Event.LOGIN_FAILED || event == Event.ACCOUNT_LOCKED
-                || event == Event.REFRESH_REUSE_DETECTED;
+                || event == Event.REFRESH_REUSE_DETECTED || event == Event.MFA_FAILED;
         LOG.atLevel(suspicious ? org.slf4j.event.Level.WARN : org.slf4j.event.Level.INFO)
                 .addKeyValue("event", event)
                 .addKeyValue("userId", userId)

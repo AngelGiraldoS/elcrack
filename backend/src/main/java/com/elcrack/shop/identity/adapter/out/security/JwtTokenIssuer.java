@@ -62,7 +62,7 @@ class JwtTokenIssuer implements TokenIssuer {
     }
 
     @Override
-    public String generateRefreshToken() {
+    public String newOpaqueToken() {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -70,7 +70,7 @@ class JwtTokenIssuer implements TokenIssuer {
 
     /** SHA-256 basta: el token tiene 256 bits aleatorios, no es adivinable como una contraseña. */
     @Override
-    public String hashRefreshToken(String rawToken) {
+    public String hashToken(String rawToken) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(rawToken.getBytes(StandardCharsets.UTF_8)));

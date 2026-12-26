@@ -7,23 +7,20 @@ import { useRegisterMutation } from '../../shared/api';
 import { errorMessage } from '../../shared/errors';
 import { Button, ErrorNotice, Field } from '../../shared/ui';
 import { useTitle } from '../../shared/useTitle';
+import { DIFFERENT_PASSWORDS, NEW_PASSWORD_HINT, newPassword, samePassword } from './fields';
 import { useSignIn } from './useSignIn';
 
 const schema = z
   .object({
     fullName: z.string().trim().min(2, 'Escribe tu nombre').max(100, 'Máximo 100 caracteres'),
     email: z.email('Escribe un correo válido'),
-    password: z.string().min(12, 'Usa al menos 12 caracteres').max(128, 'Máximo 128 caracteres'),
-    confirmation: z.string(),
+    ...newPassword,
   })
-  .refine((data) => data.password === data.confirmation, {
-    path: ['confirmation'],
-    message: 'Las contraseñas no coinciden',
-  });
+  .refine(samePassword, DIFFERENT_PASSWORDS);
 
 export function RegisterPage() {
   const [createAccount] = useRegisterMutation();
-  const signIn = useSignIn();
+  const { signIn } = useSignIn();
   useTitle('Crear cuenta');
   const location = useLocation();
   const [failure, setFailure] = useState<string>();
@@ -59,7 +56,7 @@ export function RegisterPage() {
           label="Contraseña"
           type="password"
           autoComplete="new-password"
-          hint="Mínimo 12 caracteres. Una frase que recuerdes funciona bien."
+          hint={NEW_PASSWORD_HINT}
           error={errors.password?.message}
           {...register('password')}
         />

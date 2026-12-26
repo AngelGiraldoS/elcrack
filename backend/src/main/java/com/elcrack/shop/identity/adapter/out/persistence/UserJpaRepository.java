@@ -12,4 +12,7 @@ interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<UserJpaEntity> findByEmailIndex(String emailIndex);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<UserJpaEntity> findWithLockById(UUID id);
 }

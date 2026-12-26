@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -137,6 +137,85 @@ test('el carrito avisa si el precio mostrado quedó viejo', async ({ page }) => 
   await expect(page.getByText(/Actualizamos tu carrito/)).toBeVisible();
   await expect(page.getByText('0,01')).toBeHidden();
   await expectAccessible(page);
+});
+
+/** Lo que haría la aplicación de autenticación del teléfono. */
+function authenticatorCode(secret: string, step = Math.floor(Date.now() / 30_000)) {
+  const bits = [...secret].map((char) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigInt64BE(BigInt(step));
+  const hash = createHmac('sha1', key).update(counter).digest();
+  const offset = (hash.at(-1) ?? 0) & 0xf;
+  return ((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
+}
+
+const MAILBOX = process.env.MAIL_URL ?? 'http://localhost:8025';
+
+test('activa el segundo factor, recupera la contraseña por correo e ingresa en dos pasos', async ({ page, request }) => {
+  const assertNoErrors = failOnConsoleErrors(page);
+  const account = `mfa-${randomUUID().slice(0, 8)}@example.com`;
+  const renewed = randomUUID();
+  await page.goto('/registro');
+  await page.getByLabel('Nombre completo').fill('Valentina Rojas');
+  await page.getByLabel('Correo').fill(account);
+  await page.getByLabel('Contraseña', { exact: true }).fill(PHRASE);
+  await page.getByLabel('Repite la contraseña').fill(PHRASE);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+
+  await page.getByRole('link', { name: 'Seguridad de la cuenta' }).click();
+  await page.getByLabel('Contraseña actual').fill(PHRASE);
+  await page.getByRole('button', { name: 'Activar segundo factor' }).click();
+  await expect(page.getByRole('img', { name: /Código QR/ })).toBeVisible();
+  await expectAccessible(page);
+  const secret = await page.getByText(/^[A-Z2-7]{32}$/).innerText();
+  await page.getByLabel('Código', { exact: true }).fill(authenticatorCode(secret));
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  const recoveryCodes = page.getByRole('list', { name: 'Códigos de respaldo' }).getByRole('listitem');
+  await expect(recoveryCodes).toHaveCount(10);
+  await expectAccessible(page);
+  const recoveryCode = await recoveryCodes.first().innerText();
+  await page.getByRole('button', { name: 'Ya los guardé' }).click();
+  await expect(page.getByText(/Te quedan 10 códigos/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+
+  await page.getByRole('link', { name: 'Ingresar' }).click();
+  await page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).click();
+  await expectAccessible(page);
+  await page.getByLabel('Correo').fill(account);
+  await page.getByRole('button', { name: 'Enviar enlace' }).click();
+  await expect(page.getByText(/te enviamos un enlace/)).toBeVisible();
+
+  let link = '';
+  await expect(async () => {
+    const search = await request.get(`${MAILBOX}/api/v1/search`, { params: { query: `to:${account} subject:Restablece` } });
+    const { messages } = (await search.json()) as { messages: { ID: string }[] };
+    const message = await request.get(`${MAILBOX}/api/v1/message/${messages[0]?.ID}`);
+    link = /http\S+#token=\S+/.exec(((await message.json()) as { Text: string }).Text)?.[0] ?? '';
+    expect(link).not.toBe('');
+  }).toPass({ timeout: 10_000 });
+  await page.goto(link);
+  await expect(page).toHaveURL(/restablecer$/);
+  await page.getByLabel('Contraseña nueva').fill(renewed);
+  await page.getByLabel('Repite la contraseña').fill(renewed);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByText(/Tu contraseña cambió/)).toBeVisible();
+
+  await page.getByRole('main').getByRole('link', { name: 'Ingresar' }).click();
+  await page.getByLabel('Correo').fill(account);
+  await page.getByLabel('Contraseña').fill(renewed);
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirma que eres tú' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel('Código', { exact: true }).fill(recoveryCode);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('link', { name: 'Mis pedidos' })).toBeVisible();
+  await page.getByRole('link', { name: 'Seguridad de la cuenta' }).click();
+  await expect(page.getByText(/Te quedan 9 códigos/)).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/10-segundo-factor.png` });
+  assertNoErrors();
 });
 
 test('la administración crea y retira productos', async ({ page }) => {

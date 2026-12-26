@@ -1,5 +1,7 @@
-# Solo para desarrollo: publica PostgreSQL en esta máquina. La usa scripts/dev-backend.sh.
+# Solo para desarrollo: publica PostgreSQL y el SMTP de prueba en esta máquina. La usa scripts/dev-backend.sh.
 services:
+  mail:
+    ports: ["127.0.0.1:${MAIL_PORT:-1025}:1025"]
   db:
     networks: [data, edge]
     ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]

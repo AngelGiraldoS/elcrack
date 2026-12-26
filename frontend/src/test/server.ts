@@ -42,11 +42,13 @@ export const received = {
   saved: [] as { method: string; body: unknown }[],
   deleted: [] as string[],
   csrf: [] as (string | null)[],
+  account: [] as { path: string; body: unknown }[],
 };
 let orders: Order[] = [];
 
 export function resetData() {
   orders = [];
+  mfaEnabled = false;
   for (const list of Object.values(received)) list.length = 0;
 }
 
@@ -60,7 +62,33 @@ const save = async ({ request }: { request: Request }) => {
   return HttpResponse.json({ ...body, id: lamp.id });
 };
 
+const ENROLLMENT = { secret: 'ABCDEFGH', uri: 'otpauth://totp/elcrack:ana?x=1' };
+let mfaEnabled = false;
+export const enableMfa = () => {
+  mfaEnabled = true;
+};
+
+/** Registra la petición y responde. */
+const account = (path: string, respond: () => Response) =>
+  http.post(`${API}/auth/${path}`, async ({ request }) => {
+    received.account.push({ path, body: await request.json() });
+    return respond();
+  });
+
 export const server = setupServer(
+  account('login/mfa', () => HttpResponse.json(session())),
+  account('password/forgot', () => new HttpResponse(null, { status: 202 })),
+  account('password/reset', () => new HttpResponse(null, { status: 204 })),
+  account('mfa/setup', () => HttpResponse.json(ENROLLMENT)),
+  account('mfa/confirm', () => {
+    mfaEnabled = true;
+    return HttpResponse.json({ recoveryCodes: ['AAAA-1111', 'BBBB-2222'] });
+  }),
+  account('mfa/disable', () => {
+    mfaEnabled = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${API}/auth/mfa`, () => HttpResponse.json({ enabled: mfaEnabled, recoveryCodesLeft: mfaEnabled ? 1 : 0 })),
   http.get(`${API}/auth/csrf`, () => {
     document.cookie = 'XSRF-TOKEN=csrf-1';
     return new HttpResponse(null, { status: 204 });

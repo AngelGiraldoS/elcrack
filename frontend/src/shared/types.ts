@@ -48,6 +48,21 @@ export interface Session {
   user: User;
 }
 
+/** Primer paso del ingreso cuando la cuenta tiene segundo factor. */
+export interface MfaChallenge {
+  mfaToken: string;
+}
+
+export interface MfaStatus {
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+export interface MfaEnrollment {
+  secret: string;
+  uri: string;
+}
+
 export interface Address {
   recipient: string;
   street: string;

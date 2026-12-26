@@ -38,6 +38,11 @@ services:
       SPRING_FLYWAY_OUT_OF_ORDER: "true"
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@elcrack.test}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-8088}}
+      MAIL_HOST: mail
+      # Mailpit solo existe en esta red. Un SMTP real necesita usuario y STARTTLS: son los valores por defecto.
+      MAIL_AUTH: "false"
+      MAIL_STARTTLS_REQUIRED: "false"
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     # El nombre de cada archivo es la propiedad de Spring que recibe su contenido.
@@ -54,6 +59,19 @@ services:
     networks: [data, edge]
     depends_on:
       db: { condition: service_healthy }
+
+  # Recibe el correo de la demostración y lo muestra en http://localhost:8025. No envía nada a Internet.
+  mail:
+    <<: *hardening
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    user: "65534:65534"
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_MESSAGES: 200
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    networks: [edge]
+    ports: ["127.0.0.1:${MAIL_UI_PORT:-8025}:8025"]
 
   web:
     <<: *hardening

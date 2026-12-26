@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { LoginPage } from '../features/auth/LoginPage';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
 import { sessionEnded, sessionRestoring, sessionStarted, sessionUnavailable, signedOut } from '../features/auth/authSlice';
@@ -18,6 +20,11 @@ import { useAppDispatch, useAppSelector } from './store';
 // Los compradores no descargan el código de administración.
 const AdminProductsPage = lazy(async () => ({
   default: (await import('../features/admin/AdminProductsPage')).AdminProductsPage,
+}));
+
+// Se descarga solo al abrirla: incluye el generador de códigos QR.
+const SecurityPage = lazy(async () => ({
+  default: (await import('../features/auth/SecurityPage')).SecurityPage,
 }));
 
 /** El access token vive en memoria: al recargar, la cookie HttpOnly recupera la sesión. */
@@ -91,7 +98,17 @@ export function App() {
           <Route path="carrito" element={<CartPage />} />
           <Route path="ingresar" element={<LoginPage />} />
           <Route path="registro" element={<RegisterPage />} />
+          <Route path="recuperar" element={<ForgotPasswordPage />} />
+          <Route path="restablecer" element={<ResetPasswordPage />} />
           <Route element={<RequireAuth />}>
+            <Route
+              path="cuenta/seguridad"
+              element={
+                <Suspense fallback={<Loading label="Cargando tu cuenta…" />}>
+                  <SecurityPage />
+                </Suspense>
+              }
+            />
             <Route path="pedidos" element={<OrdersPage />} />
           </Route>
           <Route element={<RequireAuth role="ADMIN" />}>

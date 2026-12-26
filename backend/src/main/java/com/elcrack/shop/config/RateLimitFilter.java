@@ -18,12 +18,14 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Token bucket por IP; los endpoints que reciben contraseñas tienen un cupo menor que el resto.
+ * Token bucket por IP; los endpoints que reciben contraseñas o códigos tienen un cupo menor que el resto.
  * Refresh queda fuera: su token no es adivinable y, si agotara ese cupo, recargar varias veces cerraría la sesión.
  */
 class RateLimitFilter extends OncePerRequestFilter {
 
-    private static final Set<String> CREDENTIAL_PATHS = Set.of("/api/v1/auth/login", "/api/v1/auth/register");
+    private static final Set<String> CREDENTIAL_PATHS = Set.of("/api/v1/auth/login", "/api/v1/auth/login/mfa",
+            "/api/v1/auth/register", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
+            "/api/v1/auth/mfa/setup", "/api/v1/auth/mfa/confirm", "/api/v1/auth/mfa/disable");
 
     private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
             .maximumSize(100_000).expireAfterAccess(Duration.ofMinutes(5)).build();

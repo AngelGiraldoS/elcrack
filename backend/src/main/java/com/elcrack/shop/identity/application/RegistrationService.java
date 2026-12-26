@@ -1,7 +1,6 @@
 package com.elcrack.shop.identity.application;
 
 import com.elcrack.shop.identity.application.port.in.RegisterUserUseCase;
-import com.elcrack.shop.identity.application.port.out.BreachedPasswordChecker;
 import com.elcrack.shop.identity.application.port.out.PasswordHasher;
 import com.elcrack.shop.identity.application.port.out.SecurityAudit;
 import com.elcrack.shop.identity.application.port.out.UserRepository;
@@ -19,25 +18,21 @@ public class RegistrationService implements RegisterUserUseCase {
 
     private final UserRepository users;
     private final PasswordHasher hasher;
-    private final BreachedPasswordChecker breachedPasswords;
+    private final NewPasswordCheck passwordCheck;
     private final SecurityAudit audit;
 
     public RegistrationService(UserRepository users, PasswordHasher hasher,
-                               BreachedPasswordChecker breachedPasswords, SecurityAudit audit) {
+                               NewPasswordCheck passwordCheck, SecurityAudit audit) {
         this.users = users;
         this.hasher = hasher;
-        this.breachedPasswords = breachedPasswords;
+        this.passwordCheck = passwordCheck;
         this.audit = audit;
     }
 
     @Override
     public User register(Command command) {
         Email email = new Email(command.email());
-        PasswordPolicy.validate(command.password(), email);
-        if (breachedPasswords.isBreached(command.password())) {
-            throw DomainException.invalid("BREACHED_PASSWORD",
-                    "Esta contraseña apareció en una filtración pública; elige otra");
-        }
+        passwordCheck.validate(command.password(), email);
         if (users.existsByEmail(email)) {
             throw DomainException.conflict("EMAIL_TAKEN", "Ya existe una cuenta con ese correo");
         }

@@ -11,7 +11,7 @@ public interface TokenIssuer {
 
     Duration refreshTokenTtl();
 
-    String generateRefreshToken();
+    String newOpaqueToken();
 
-    String hashRefreshToken(String rawToken);
+    String hashToken(String rawToken);
 }

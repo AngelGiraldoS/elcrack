@@ -13,7 +13,17 @@ public interface SessionUseCase {
         }
     }
 
-    Session login(String email, String password);
+    /** Primer paso del ingreso: una sesión o, con segundo factor, el permiso para completarlo. */
+    record Login(Session session, String mfaToken) {
+        @Override
+        public String toString() {
+            return "Login[protegido]";
+        }
+    }
+
+    Login login(String email, String password);
+
+    Session completeLogin(String mfaToken, String code);
 
     Session refresh(String refreshToken);
 

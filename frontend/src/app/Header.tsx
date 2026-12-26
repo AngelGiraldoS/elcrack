@@ -1,4 +1,4 @@
-import { LogOut, ShoppingBag } from 'lucide-react';
+import { LogOut, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { closeSession } from '../features/auth/refreshSession';
 import { signedOut } from '../features/auth/authSlice';
@@ -48,6 +48,11 @@ export function Header() {
               {cartCount}
             </span>
           </NavLink>
+          {user && (
+            <NavLink to="/cuenta/seguridad" className={navClass} aria-label="Seguridad de la cuenta">
+              <ShieldCheck aria-hidden className="size-5" />
+            </NavLink>
+          )}
           {user && (
             <button type="button" onClick={() => void logout()} aria-label="Cerrar sesión" className={navClass({ isActive: false })}>
               <LogOut aria-hidden className="size-5" />

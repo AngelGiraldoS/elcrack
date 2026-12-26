@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery, type BaseQueryFn, type FetchArgs, type Fetch
 import { sessionEnded, sessionStarted } from '../features/auth/authSlice';
 import { refreshSession } from '../features/auth/refreshSession';
 import type { RootState } from '../app/store';
-import type { NewOrder, Order, Page, Product, ProductInput, ProductSearch, Session, User } from './types';
+import type { MfaChallenge, MfaEnrollment, MfaStatus, NewOrder, Order, Page, Product, ProductInput, ProductSearch, Session, User } from './types';
 
 const rawQuery = fetchBaseQuery({
   baseUrl: `${window.location.origin}/api/v1`,
@@ -38,10 +38,34 @@ const withoutEmpty = (search: ProductSearch) =>
 
 export const api = createApi({
   baseQuery: queryWithRefresh,
-  tagTypes: ['Product', 'Order'],
+  tagTypes: ['Product', 'Order', 'Mfa'],
   endpoints: (build) => ({
-    login: build.mutation<Session, { email: string; password: string }>({
+    login: build.mutation<Session | MfaChallenge, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
+    }),
+    completeLogin: build.mutation<Session, { mfaToken: string; code: string }>({
+      query: (body) => ({ url: '/auth/login/mfa', method: 'POST', body }),
+    }),
+    forgotPassword: build.mutation<undefined, { email: string }>({
+      query: (body) => ({ url: '/auth/password/forgot', method: 'POST', body }),
+    }),
+    resetPassword: build.mutation<undefined, { token: string; password: string }>({
+      query: (body) => ({ url: '/auth/password/reset', method: 'POST', body }),
+    }),
+    mfaStatus: build.query<MfaStatus, undefined>({
+      query: () => '/auth/mfa',
+      providesTags: ['Mfa'],
+    }),
+    setupMfa: build.mutation<MfaEnrollment, { password: string }>({
+      query: (body) => ({ url: '/auth/mfa/setup', method: 'POST', body }),
+    }),
+    confirmMfa: build.mutation<{ recoveryCodes: string[] }, { code: string }>({
+      query: (body) => ({ url: '/auth/mfa/confirm', method: 'POST', body }),
+      invalidatesTags: ['Mfa'],
+    }),
+    disableMfa: build.mutation<undefined, { password: string; code: string }>({
+      query: (body) => ({ url: '/auth/mfa/disable', method: 'POST', body }),
+      invalidatesTags: ['Mfa'],
     }),
     register: build.mutation<User, { email: string; fullName: string; password: string }>({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
@@ -84,6 +108,13 @@ export const api = createApi({
 
 export const {
   useLoginMutation,
+  useCompleteLoginMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+  useMfaStatusQuery,
+  useSetupMfaMutation,
+  useConfirmMfaMutation,
+  useDisableMfaMutation,
   useRegisterMutation,
   useProductsQuery,
   useProductQuery,

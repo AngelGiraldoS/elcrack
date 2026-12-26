@@ -16,5 +16,7 @@ public interface RefreshTokenRepository {
 
     void deleteFamily(UUID familyId);
 
+    void deleteByUser(UUID userId);
+
     int deleteExpired(Instant now);
 }

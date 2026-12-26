@@ -14,7 +14,9 @@ public interface UserRepository {
 
     Optional<User> findById(UUID id);
 
+    Optional<User> findByIdForUpdate(UUID id);
+
     void create(User user);
 
-    void updateLoginState(User user);
+    void update(User user);
 }

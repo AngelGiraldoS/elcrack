@@ -10,7 +10,8 @@
 | Diseño inseguro | Precio y total calculados en el servidor, idempotencia, inventario con bloqueo | `OrderIT` |
 | Mala configuración | Sin claves no arranca, cabeceras estrictas, contenedores sin privilegios y de solo lectura, Swagger apagado por defecto | `KeyPropertiesTest`, `HardeningIT` |
 | Componentes vulnerables | Versiones exactas, scripts de npm desactivados, SBOM, Trivy, `npm audit`, Dependabot | CI |
-| Fallos de autenticación | Bloqueo tras 5 fallos, límite por IP en ingreso y registro, mismo mensaje y costo al ingresar si la cuenta no existe, refresh rotativo con detección de reutilización (con 10 s de margen para reintentos de red) | `AuthIT`, `RateLimitFilterTest` |
+| Fallos de autenticación | Bloqueo tras 5 fallos, límite por IP donde se envían contraseñas o códigos, mismo mensaje y costo al ingresar si la cuenta no existe, refresh rotativo con detección de reutilización (con 10 s de margen para reintentos de red) | `AuthIT`, `RateLimitFilterTest` |
+| Robo de contraseña | Segundo factor TOTP con códigos de un solo uso, secreto cifrado, fallos que suman al bloqueo y contraseña obligatoria para cambiarlo | `AccountSecurityIT`, `TotpCodesTest` |
 | Integridad | Rechazo de campos desconocidos, acciones de CI fijadas por SHA, cifrado autenticado | `AuthIT.rejectsMassAssignmentAndInvalidInput` |
 | Registro | Auditoría sin datos personales, `X-Request-Id`, logs ECS en contenedores | `LoggingSecurityAudit` |
 | Manejo de excepciones | Errores uniformes sin detalles internos | `ApiExceptionHandler` |
@@ -21,6 +22,14 @@
 - El refresh token es aleatorio, dura 7 días, viaja en una cookie `HttpOnly`, `Secure` y `SameSite=Strict`, y la base solo guarda su hash.
 - Cada uso lo reemplaza. Si aparece uno usado hace más de 10 segundos, se revoca toda la familia.
 - Las rutas que se autentican con cookie exigen además un token CSRF.
+
+## Recuperación de contraseña
+
+- El enlace sirve una vez, vence en 30 minutos y la base solo guarda su hash.
+- La respuesta es la misma exista o no la cuenta, y el trabajo ocurre después de responder.
+- El token va en el fragmento de la dirección: no llega al servidor web ni a sus logs. La página lo quita al abrirse.
+- Cambiar la contraseña cierra todas las sesiones y avisa por correo. No desactiva el segundo factor.
+- Solo se envía un mensaje por minuto a cada cuenta.
 
 ## Secretos
 

@@ -27,7 +27,7 @@ class RegistrationServiceTest {
     private final PasswordHasher hasher = mock();
     private final BreachedPasswordChecker breached = mock();
     private final RegistrationService service =
-            new RegistrationService(users, hasher, breached, mock(SecurityAudit.class));
+            new RegistrationService(users, hasher, new NewPasswordCheck(breached), mock(SecurityAudit.class));
 
     @Test
     void registersCustomersWithHashedPassword() {

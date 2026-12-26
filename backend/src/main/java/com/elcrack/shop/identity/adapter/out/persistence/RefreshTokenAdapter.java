@@ -55,6 +55,11 @@ class RefreshTokenAdapter implements RefreshTokenRepository {
     }
 
     @Override
+    public void deleteByUser(UUID userId) {
+        jdbc.sql("DELETE FROM refresh_tokens WHERE user_id = ?").param(userId).update();
+    }
+
+    @Override
     public int deleteExpired(Instant now) {
         return jdbc.sql("DELETE FROM refresh_tokens WHERE expires_at < ?").param(utc(now)).update();
     }

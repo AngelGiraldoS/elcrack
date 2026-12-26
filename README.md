@@ -26,6 +26,7 @@ docker compose up -d --build --wait
 | Tienda | http://localhost:8088 |
 | Swagger UI | http://localhost:8088/swagger-ui/index.html |
 | OpenAPI | http://localhost:8088/v3/api-docs |
+| Correos de la demostración (Mailpit) | http://localhost:8025 |
 
 El primer comando genera claves y contraseñas únicas en `secrets/`, que Git ignora, y activa los hooks. La cuenta de administración es `admin@elcrack.test` y su contraseña está en `secrets/admin_password`.
 
@@ -51,9 +52,9 @@ La tienda queda en http://localhost:5173 y Vite reenvía `/api` al puerto 8080.
 
 | Comando | Qué cubre |
 |---|---|
-| `cd backend && ./mvnw verify` | 60 unitarias y de arquitectura, 40 de integración con MockMvc y PostgreSQL real |
-| `cd frontend && npm run test:coverage` | 47 de componentes y estado |
-| `cd frontend && npm run e2e` | 6 en navegador contra Docker, con accesibilidad WCAG AA |
+| `cd backend && ./mvnw verify` | 71 unitarias y de arquitectura, 51 de integración con MockMvc y PostgreSQL real |
+| `cd frontend && npm run test:coverage` | 55 de componentes y estado |
+| `cd frontend && npm run e2e` | 7 en navegador contra Docker, con accesibilidad WCAG AA |
 
 Cobertura de líneas: 97 % en backend y 99 % en frontend. Ambos builds fallan por debajo de 80 %. La primera vez, el e2e necesita `npx playwright install chromium`.
 
@@ -64,7 +65,11 @@ Todas las rutas empiezan por `/api/v1`. Los errores siguen Problem Details (RFC 
 | Método y ruta | Acceso | Descripción |
 |---|---|---|
 | `POST /auth/register` | Público | Crea un cliente |
-| `POST /auth/login` | Público | Devuelve el access token y deja el refresh token en una cookie |
+| `POST /auth/login` | Público | Devuelve el access token y deja el refresh token en una cookie. Con segundo factor, solo devuelve `mfaToken` |
+| `POST /auth/login/mfa` | `mfaToken` | Completa el ingreso con un código |
+| `POST /auth/password/forgot` | Público | Envía un enlace de recuperación; siempre responde 202 |
+| `POST /auth/password/reset` | Enlace | Cambia la contraseña y cierra todas las sesiones |
+| `GET /auth/mfa`, `POST /auth/mfa/{setup,confirm,disable}` | Autenticado | Administra el segundo factor |
 | `GET /auth/csrf` | Público | Entrega la cookie CSRF |
 | `POST /auth/refresh` | Cookie y CSRF | Rota la sesión |
 | `POST /auth/logout` | Cookie y CSRF | Revoca la sesión |
@@ -82,7 +87,7 @@ Monolito modular con tres módulos: `identity`, `catalog` y `ordering`. Cada uno
 ```
 adapter/in   (web, tareas, arranque)  ->  application/port/in
                                           application (casos de uso) -> domain
-adapter/out  (JPA, JWT, cifrado)      <-  application/port/out
+adapter/out  (JPA, JWT, correo)       <-  application/port/out
 ```
 
 ArchUnit hace fallar el build si el dominio importa Spring o JPA, si un controlador toca la persistencia o si el núcleo de pedidos depende de otro módulo.
@@ -91,6 +96,9 @@ ArchUnit hace fallar el build si el dominio importa Spring o JPA, si un controla
 erDiagram
     USERS ||--o{ ORDERS : realiza
     USERS ||--o{ REFRESH_TOKENS : tiene
+    USERS ||--o{ ONE_TIME_TOKENS : recibe
+    USERS ||--o| MFA_CREDENTIALS : protege
+    MFA_CREDENTIALS ||--o{ MFA_RECOVERY_CODES : incluye
     ORDERS ||--|{ ORDER_ITEMS : contiene
     PRODUCTS ||--o{ ORDER_ITEMS : aparece_en
     PRODUCTS ||--o| PHYSICAL_PRODUCTS : es
@@ -114,13 +122,15 @@ erDiagram
 - Una recarga puede cortar la respuesta de la renovación y repetir el token anterior, que parecía robado. Hay un margen de 10 segundos para reintentos, y el frontend serializa las renovaciones entre pestañas con Web Locks.
 - El servidor cobra siempre el precio vigente, pero el carrito guarda el que se vio al agregar. La web lo actualiza al abrirlo y antes de confirmar, y no compra si algo cambió.
 - Guardar un formulario de producto abierto antes de una venta reponía las unidades vendidas. Cada producto lleva una versión y la edición atrasada responde 409.
+- Acertar la contraseña reiniciaba el contador de fallos. Con segundo factor eso habría permitido probar códigos sin límite, así que ahora solo se reinicia al completar los dos pasos.
 
 ### Limitaciones
 
 - El rate limiting vive en memoria. Con varias réplicas debe pasar a Redis.
 - Docker Compose sirve HTTP en localhost. En producción hace falta un terminador TLS delante.
-- No hay pagos, correos, recuperación de contraseña ni MFA.
+- No hay pagos. Los correos llegan a Mailpit; para enviarlos de verdad hay que configurar `MAIL_HOST`, `MAIL_USER`, `PUBLIC_URL` y la contraseña del SMTP como secreto `spring.mail.password`.
+- Quien pierda el teléfono y los códigos de respaldo no puede recuperar la cuenta sin ayuda del equipo.
 - El registro responde 409 si el correo ya existe, así que permite averiguar si alguien tiene cuenta. Evitarlo requiere confirmar por correo.
 - Quien conozca un correo puede bloquear esa cuenta 15 minutos a propósito. Lo frena en parte el límite por IP.
 - Una sesión en uso se renueva sin tope total; solo vence tras 7 días sin actividad.
-- Un access token ya emitido sigue siendo válido hasta 10 minutos después de cerrar sesión.
+- Un access token ya emitido sigue siendo válido hasta 10 minutos después de cerrar sesión o cambiar la contraseña.

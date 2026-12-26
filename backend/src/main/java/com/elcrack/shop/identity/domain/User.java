@@ -12,7 +12,7 @@ public final class User {
     private final UUID id;
     private final Email email;
     private final String fullName;
-    private final String passwordHash;
+    private String passwordHash;
     private final Role role;
     private int failedAttempts;
     private Instant lockedUntil;
@@ -45,6 +45,12 @@ public final class User {
         failedAttempts = 0;
         lockedUntil = now.plus(LOCK_DURATION);
         return true;
+    }
+
+    /** Quien controla el correo recupera el acceso: también termina el bloqueo por intentos. */
+    public void changePassword(String newHash) {
+        passwordHash = newHash;
+        registerSuccessfulLogin();
     }
 
     public void registerSuccessfulLogin() {
