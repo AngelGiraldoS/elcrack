@@ -1,6 +1,6 @@
 package com.elcrack.shop.shared.adapter.crypto;
 
-import java.nio.ByteBuffer;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -39,8 +39,10 @@ public class FieldCipher {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, encryptionKey, new GCMParameterSpec(TAG_BITS, nonce));
             byte[] encrypted = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-            byte[] payload = ByteBuffer.allocate(nonce.length + encrypted.length).put(nonce).put(encrypted).array();
-            return VERSION + Base64.getEncoder().encodeToString(payload);
+            var payload = new ByteArrayOutputStream();
+            payload.writeBytes(nonce);
+            payload.writeBytes(encrypted);
+            return VERSION + Base64.getEncoder().encodeToString(payload.toByteArray());
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("No fue posible cifrar el campo", e);
         }
